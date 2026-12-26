@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Environment
+.venv/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# Data and model weights
+data/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+
+# System
+.DS_Store
+Thumbs.db
