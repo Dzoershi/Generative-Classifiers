@@ -11,6 +11,12 @@ COLORS = {"CNN": "#465366", "GBY": "#235EC5", "GBZ": "#CF5428",
           "DBX": "#087F68", "DFX": "#864BA3", "ce": "#235EC5", "margin": "#CF5428"}
 
 
+COLORS.update({"CE / EOT-1": "#235EC5", "CE / EOT-10": "#235EC5",
+               "Margin / EOT-1": "#BD4819", "Margin / EOT-10": "#BD4819",
+               "GBZ-AT(i)": "#965A9D", "GBZ-AT(ii)": "#A23214",
+               "CNN-AT": "#172D49", "DBX-AT": "#008875"})
+
+
 def finish(fig, name):
     fig.savefig(FIG / f"{name}.pdf", bbox_inches="tight")
     plt.show()
@@ -27,7 +33,8 @@ def panels(df, name, x, metrics, group="model", facet=None, percent=False):
             ax = axes[i, j]
             for label, series in part.groupby(group, sort=False):
                 series = series.sort_values(x)
-                ax.plot(series[x], series[metric], "o-", ms=4, label=str(label),
+                style = "s--" if str(label).endswith("EOT-10") or "-AT" in str(label) else "o-"
+                ax.plot(series[x], series[metric], style, ms=4, label=str(label),
                         color=COLORS.get(label))
             if x == "k":
                 ax.set_xscale("log")
@@ -42,7 +49,8 @@ def panels(df, name, x, metrics, group="model", facet=None, percent=False):
             if percent:
                 ax.set_ylim(-2, 102)
             ax.grid(alpha=.2)
-            ax.legend(frameon=False, fontsize=8)
+            if len(part[group].unique()) > 1:
+                ax.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1, 1))
     finish(fig, name)
 
 

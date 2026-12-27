@@ -151,7 +151,7 @@ def robust_training(models, train, test):
     rows = []
     for label, model in selected.items():
         gen = model.is_generative
-        eot = 10 if gen else 1
+        eot = 1 if model.name == "cnn" else 10
         set_seed(SEED)
         clean = predict(model, test[0])
         t = calibrate(predict(model, train[0][:5000]), train[1][:5000])

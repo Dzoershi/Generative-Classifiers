@@ -1,0 +1,2 @@
+clean_accuracy_pct,saturation,zero_ce,median_ce,zero_margin,median_margin
+95.86,93.60000000000001,57.199999999999996,0.0,0.0,645.2636916668632

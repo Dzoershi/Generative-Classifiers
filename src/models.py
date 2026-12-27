@@ -1,4 +1,3 @@
-"""MNIST PyTorch port of DeepBayes F/G. See LICENSE-DeepBayes.txt."""
 import math
 import torch
 from torch import nn

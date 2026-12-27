@@ -30,12 +30,14 @@ Run each notebook from top to bottom. Start a fresh kernel between notebooks to 
 | Order | Notebook | Main exports under results/ |
 |---|---|---|
 | 1 | [MNIST](notebooks/01_mnist.ipynb) | clean_test.csv, histories, training and sample figures |
-| 2 | [Robustness](notebooks/02_robustness.ipynb) | attacks.csv, minimum.csv, detection.csv, fidelity.csv, transfer.csv |
+| 2 | [Robustness](notebooks/02_robustness.ipynb) | attacks.csv, minimum.csv, detection.csv, fidelity.csv, transfer.csv, reference_audit.csv |
 | 3 | [Sensitivity](notebooks/03_sensitivity.ipynb) | sampling.csv, scaling.csv, gradients.csv, objectives.csv |
 | 4 | [Adversarial training](notebooks/04_adversarial_training.ipynb) | mnist_comparison.csv, fashion_comparison.csv, fashion_gradients.csv, fashion_audit.csv, fashion_training.csv |
 
+The last section of notebook 2 exports a matched PGD-40 audit. A partial CSV indicates unfinished work. Notebook 4 automatically imports a unique replay checkpoint from checkpoints/replay/gbz_*/gbz_mnist_s0.1.pt into checkpoints/replay/gbz_mnist_s0.1.pt. It uses that fixed file on future runs and trains the replay if neither exists. If several candidate runs exist, explicitly copy the intended weights to the fixed location. Replay outputs are mnist_replay_gradients.csv and mnist_replay_attacks.csv.
+
 Notebook 4 is independent and computationally intensive. The EOT sweep averages up to ten gradients at every step. Training saves completed epochs for the main and pooled models. Students save after the last epoch. Attacks cache completed budgets under .cache/ by model weights, protocol, ordered labels and run name. Rerun an interrupted cell to recover completed budgets. Clear .cache/ after changing attack code, preprocessing or image order. Use a fresh checkpoint directory after changing training code.
 
-Figures are vector PDFs under results/figures/. Tables use percentages for accuracy and rates, percentage points for gaps and fractions for training-history accuracies. Return the new results/ directory for review. Weights and caches are unnecessary. Historical CSVs and selected teammate outputs remain isolated under archive/. Neither the notebooks nor the training code read them.
+Figures are vector PDFs under results/figures/. Tables use percentages for accuracy and rates, percentage points for gaps and fractions for training-history accuracies. Historical CSVs and selected teammate outputs remain isolated under archive/. Neither the notebooks nor the training code read them.
 
-See [Methods and audit](METHODS.md) for precise differences between experiments and [the upstream license](LICENSE-DeepBayes.txt) for the original DeepBayes work.
+See [Methods and audit](METHODS.md) for precise differences between experiments.

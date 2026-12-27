@@ -53,3 +53,25 @@ def benchmark(models, train, test):
     return {name: table(name, data) for name, data in
             zip(("attacks", "detection", "minimum", "fidelity", "transfer"),
                 (rows, detection, distances, fidelity, transfer))}
+
+
+def reference_audit(models, test):
+    """Paired PGD-40 on the same ordered 2,000 MNIST test images."""
+    data = tuple(v[:2000] for v in test)
+    rows = []
+    for name in ("CNN", "GBY", "GBZ"):
+        for draws in ((1,) if name == "CNN" else (1, 10)):
+            for loss in ("ce", "margin"):
+                spec = Attack(loss=loss, eot=draws, steps=40, alpha=.01, k=10)
+                label = f"{loss.upper() if loss == 'ce' else 'Margin'} / EOT-{draws}"
+                print(name, label, flush=True)
+                runs = sweep(f"reference_audit_{name}", models[name], data,
+                             (.1, .2, .3), spec, batch=50, paired=True)
+                for eps, record in runs.items():
+                    rows.append(dict(model=name, epsilon=eps, loss=loss, eot=draws,
+                                     setting=label, n=len(data[1]), k=10 if name != "CNN" else 1,
+                                     accuracy=accuracy(record["scores"], data[1])))
+                table("reference_audit_partial", rows)
+    result = table("reference_audit", rows)
+    (OUT / "reference_audit_partial.csv").unlink(missing_ok=True)
+    return result

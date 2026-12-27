@@ -42,4 +42,4 @@ def rates(s, t, generative, mask=None):
         parts = [flag[pred == c].double().mean() for c in pred.unique()]
         macro = torch.stack(parts).mean().item() if parts else float("nan")
         yield dict(detector=detector, n=len(subset), micro=100*micro, macro=100*macro,
-                   rate=100*(micro if detector == "Marginal" else macro))
+                   rate=100*micro)

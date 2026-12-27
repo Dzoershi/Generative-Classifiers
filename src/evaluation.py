@@ -28,7 +28,7 @@ def predict(model, x, k=K, batch=50):
     return s.cpu()
 
 
-def sweep(name, model, data, budgets, attack=Attack(), batch=50, target=None):
+def sweep(name, model, data, budgets, attack=Attack(), batch=50, target=None, paired=False):
     """Each point uses seed zero and fresh final K=10 predictions on the same images."""
     x, y = data
     model.eval()
@@ -37,6 +37,8 @@ def sweep(name, model, data, budgets, attack=Attack(), batch=50, target=None):
     config = dict(version=1, model=fingerprint(model), batch=batch, attack=asdict(attack),
                   target=None if target is None else fingerprint(target), n=len(y),
                   labels=hashlib.sha256(y.cpu().numpy().tobytes()).hexdigest(), seed=SEED, k_eval=K)
+    if paired:
+        config["paired_seeds"] = 1
     key = hashlib.sha256(repr(config).encode()).hexdigest()[:16]
     result = {}
     for eps in budgets:
@@ -50,9 +52,13 @@ def sweep(name, model, data, budgets, attack=Attack(), batch=50, target=None):
             source, transfer = [], []
             for start in tqdm(range(0, len(x), batch), desc=f"{name} {eps}", leave=False):
                 xb, yb = x[start:start+batch], y[start:start+batch]
+                if paired:
+                    set_seed(SEED + start)
                 xa = perturb(model, xb, yb, eps, attack)
                 if not ((xa >= 0) & (xa <= 1) & ((xa - xb).abs() <= eps + 1e-6)).all():
                     raise ValueError("Invalid perturbation")
+                if paired:
+                    set_seed(SEED + 100000 + start)
                 source.append(predict(model, xa, batch=batch))
                 if target is not None:
                     transfer.append(predict(target, xa, batch=batch))
