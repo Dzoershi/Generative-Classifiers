@@ -1,0 +1,4 @@
+model,epochs,accuracy,parameters
+CNN,15,99.13,220234
+GBY,100,98.76,1860272
+GBZ,100,96.95,2078654

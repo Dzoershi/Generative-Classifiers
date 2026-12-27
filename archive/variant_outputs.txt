@@ -1,0 +1,89 @@
+
+Lead_A_adversarial_training.ipynb | cell 13
+
+       clean test acc (%)
+model                    
+gbz                  97.4
+dbx                  99.2
+dfx                  99.2
+cnn                  99.3
+
+Lead_A_adversarial_training.ipynb | cell 17
+
+FGSM  ours 81.2%  torchattacks 81.2%  max|diff| 0.1
+PGD   ours 35.8%  torchattacks 35.8%
+
+Lead_A_adversarial_training.ipynb | cell 19
+
+                  eps=0.1  eps=0.2  eps=0.3  eps=0.4  eps=0.5  mean min eps
+attack     model                                                           
+FGSM       GBZ       80.1     80.8     79.6     78.9     79.1           0.5
+           DBX       63.1     23.5     13.5      9.2      7.3           0.2
+           DFX       77.3     22.5      4.4      1.8      2.5           0.2
+           CNN       78.6     23.0      5.3      2.6      2.8           0.2
+PGD        GBZ       67.8     67.5     67.5     67.6     68.0           0.4
+           DBX        3.8      0.4      0.2      0.2      0.2           0.1
+           DFX       46.6      0.0      0.0      0.0      0.0           0.1
+           CNN       35.0      0.0      0.0      0.0      0.0           0.1
+PGD-margin GBZ        1.0      0.0      0.0      0.0      0.0           0.1
+           DBX        4.3      0.8      0.4      0.4      0.4           0.1
+           DFX       49.3      0.1      0.0      0.0      0.0           0.1
+           CNN       35.3      0.0      0.0      0.0      0.0           0.1
+
+Lead_A_adversarial_training.ipynb | cell 22
+
+       clean test acc (%)
+model                    
+gbz                  82.7
+dbx                  91.2
+dfx                  91.7
+cnn                  92.0
+
+Lead_A_adversarial_training.ipynb | cell 27
+
+       zero-grad inputs, CE (%)  zero-grad inputs, margin (%)  \
+model                                                           
+gbz                        32.0                           0.0   
+dbx                         0.0                           0.0   
+dfx                         0.0                           0.0   
+cnn                         0.0                           0.0   
+
+       PGD@0.1, ce (%)  PGD@0.1, margin (%)  
+model                                        
+gbz               28.3                  0.2  
+dbx                0.0                  0.0  
+dfx                0.2                  0.1  
+cnn                0.0                  0.0  
+                             eps=0.05  eps=0.1  eps=0.2  eps=0.3
+GBZ  K_att=2  EOT=1               9.3      0.2      0.0      0.0
+GBZ  K_att=2  EOT=10              7.6      0.2      0.0      0.0
+GBZ  K_att=10  EOT=1              8.9      0.2      0.0      0.0
+GBZ  K_att=10  EOT=10             7.6      0.1      0.0      0.0
+CNN (deterministic control)       3.0      0.0      0.0      0.0
+     eps=0.3  eps=0.5  eps=0.8  eps=1.0
+gbz      0.0      0.0      0.0      0.0
+dbx      0.0      0.0      0.0      0.0
+dfx      0.0      0.0      0.0      0.0
+cnn      0.0      0.0      0.0      0.0
+
+Lead_A_adversarial_training.ipynb | cell 31
+
+             clean  PGD-EOT@0.1  PGD-EOT@0.2  PGD-EOT@0.3  TP marginal@0.2  \
+model                                                                        
+GBZ (clean)   82.4          0.2          0.0          0.0             79.8   
+DBX (clean)   91.1          0.0          0.0          0.0              NaN   
+CNN (clean)   92.0          0.0          0.0          0.0              NaN   
+GBZ-AT(i)     77.2         15.6          0.2          0.0             27.6   
+GBZ-AT(ii)    81.8         41.4         10.0          1.0             98.1   
+CNN-AT        83.3         71.3         20.1          1.2              NaN   
+DBX-AT        83.5         72.6         16.1          1.0              NaN   
+
+             FPR clean (marginal)  bits/dim  TP kl@0.2  FPR clean (kl)  
+model                                                                   
+GBZ (clean)                   5.5      -1.1        NaN             NaN  
+DBX (clean)                   NaN       NaN       99.9             6.1  
+CNN (clean)                   NaN       NaN       87.5             3.5  
+GBZ-AT(i)                     4.8      -1.0        NaN             NaN  
+GBZ-AT(ii)                    6.0      -1.2        NaN             NaN  
+CNN-AT                        NaN       NaN        2.8             2.1  
+DBX-AT                        NaN       NaN        8.8             1.3  

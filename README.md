@@ -1,43 +1,41 @@
-# Are Generative Classifiers More Robust to Adversarial Attacks?
+# Generative classifiers under adversarial perturbations
 
-Deep Learning Project — CentraleSupélec, 2026–2027
+Younes Boumoussou and Aymane Chaoui Adib · CentraleSupélec · 2026–2027
 
-## Authors
+A partial PyTorch reproduction of Yingzhen Li, John Bradshaw and Yash Sharma, *Are Generative Classifiers More Robust to Adversarial Attacks?* (ICML 2019), followed by controlled studies of sampling, likelihood scaling and adversarial training.
 
-- Younes Boumoussou
-- Aymane Chaoui Adib
+## Start here
 
-## Overview
+Extract into a new directory. Keep both original repositories intact. Open the extracted folder containing this README in VS Code. Use the existing Python 3.12 CUDA kernel if available. The archive excludes environments, datasets and weights.
 
-This project reproduces and extends selected experiments from
-Li et al. (2019), investigating the adversarial robustness of
-deep generative classifiers.
+For a new Windows environment, use PowerShell in this directory. The explicit interpreter paths avoid activation scripts. Skip environment creation if reusing your existing kernel.
 
-We compare discriminative and generative classification models
-with particular attention to adversarial robustness, detection
-capabilities and the influence of stochastic inference.
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
 
-## Repository Structure
+With the previous environment, run the last command using that environment's Python path. The five tests use synthetic CPU inputs. They require no downloads or training. In VS Code select the same interpreter as the notebook kernel. Confirm that the setup cell reports the intended GPU.
 
-- `experiments.ipynb` — Experimental workflow and analysis.
-- `src/models.py` — Model architectures.
-- `src/attacks.py` — Adversarial attacks.
-- `src/utils.py` — Training, evaluation and visualization utilities.
-- `results/` — Experimental results and figures.
+### Reuse existing work
 
-## Installation
+Before the first run, optionally copy the original **checkpoints/deepbayes_v1/** directory into the same relative location here. Preserve cnn.pt, gby.pt, gbz.pt and the likelihood_scaling/sigma_*/scaledgbz.pt subdirectories. Keep scales in their original folders because the legacy files omit sigma. Copy data/ to reuse torchvision downloads. Missing models train automatically. The original student weights have no teacher identifier, so students are fitted again and keyed to the teacher targets. The pooled models use a separate checkpoint format and train from scratch once. Do not copy old attack caches.
 
-Python 3.12 is recommended.
+## Execution
 
-Create and activate a virtual environment, then install
-a CUDA-compatible PyTorch build followed by:
+Run each notebook from top to bottom. Start a fresh kernel between notebooks to free GPU memory. Each notebook restores its own dependencies. No cell depends on variables from another notebook.
 
-    pip install -r requirements.txt
+| Order | Notebook | Main exports under results/ |
+|---|---|---|
+| 1 | [MNIST](notebooks/01_mnist.ipynb) | clean_test.csv, histories, training and sample figures |
+| 2 | [Robustness](notebooks/02_robustness.ipynb) | attacks.csv, minimum.csv, detection.csv, fidelity.csv, transfer.csv |
+| 3 | [Sensitivity](notebooks/03_sensitivity.ipynb) | sampling.csv, scaling.csv, gradients.csv, objectives.csv |
+| 4 | [Adversarial training](notebooks/04_adversarial_training.ipynb) | mnist_comparison.csv, fashion_comparison.csv, fashion_gradients.csv, fashion_audit.csv, fashion_training.csv |
 
-## Reference
+Notebook 4 is independent and computationally intensive. The EOT sweep averages up to ten gradients at every step. Training saves completed epochs for the main and pooled models. Students save after the last epoch. Attacks cache completed budgets under .cache/ by model weights, protocol, ordered labels and run name. Rerun an interrupted cell to recover completed budgets. Clear .cache/ after changing attack code, preprocessing or image order. Use a fresh checkpoint directory after changing training code.
 
-Li, Y., Bradshaw, J., & Sharma, Y. (2019).
-Are Generative Classifiers More Robust to Adversarial Attacks?
-ICML 2019.
+Figures are vector PDFs under results/figures/. Tables use percentages for accuracy and rates, percentage points for gaps and fractions for training-history accuracies. Return the new results/ directory for review. Weights and caches are unnecessary. Historical CSVs and selected teammate outputs remain isolated under archive/. Neither the notebooks nor the training code read them.
 
-https://proceedings.mlr.press/v97/li19a.html
+See [Methods and audit](METHODS.md) for precise differences between experiments and [the upstream license](LICENSE-DeepBayes.txt) for the original DeepBayes work.
