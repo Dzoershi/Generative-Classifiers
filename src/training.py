@@ -95,6 +95,7 @@ def fit(model, train, test, folder, results, *, epochs, batch, lr, k, seed):
     history.to_csv(csv, index=False)
     return history
 
+
 def train_student(
     student,
     train_data,
@@ -184,9 +185,8 @@ def train_student(
 
     student.eval()
 
-    torch.save({
-        "model": student.state_dict(),
-        "history": history
-    }, checkpoint_path)
+    tmp = checkpoint_path.with_suffix(".tmp")
+    torch.save({"model": student.state_dict(), "history": history}, tmp)
+    tmp.replace(checkpoint_path)
 
     return pd.DataFrame(history)

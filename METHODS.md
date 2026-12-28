@@ -42,6 +42,12 @@ Notebook 02 uses the same first 2,000 test images and batch size 50 for every re
 
 Notebook 04 preserves the epoch-seeded run and a distinct replay of the original warm-up and random stream. The replay consumes the preliminary model draws and the first-2,000 test evaluations performed during training. These scores never select checkpoints. The two runs cannot isolate any one cause of differences. Report both.
 
-## Validation boundary
+## Interpretation and limitations
 
-Static packaging checks cover Python syntax, notebook structure, local imports and archived file integrity. The included unit tests, GPU execution and numerical comparisons require a local run. The two model families differ in multiple ways. Attribute scale effects only within notebook 3. Keep the two MNIST PGD protocols labelled separately. New runs may differ from historical outputs due to explicit epoch seeds, calibration, gradient reductions and score reuse.
+Table 1 of Li et al. reports 8.89% for GBY and 30.78% for GBZ under white-box MNIST PGD at the 0.3 budget. Our full-test values are 10.74% and 40.07%. The ranking agrees. The differences of 1.85 and 9.29 percentage points remain unexplained. Our GBZ clean accuracy of 96.95% also falls below the paper’s reported 98% threshold. Use the paired audit for comparisons across gradient counts.
+
+We use one training trajectory per configuration and a single start per attack. The five inference seeds do not estimate training variability. The CNN is smaller than the generative models. The pooled GBZ comparison changes multiple training details. Its replay requires the original weights for exact checkpoint identity. Neither a fresh run nor a new GPU is guaranteed to reproduce the submitted numbers.
+
+The detector evaluation uses classifier-only attacks. It cannot establish robustness against an adversary optimizing for both misclassification and detector evasion. Diagnostics use summed losses. PGD divides by batch size before differentiation, which can affect tiny floating-point gradients.
+
+See [poster sources](poster/README.md) for the numerical comparisons. Run the tests from the repository root to verify synthetic behavior and table consistency.

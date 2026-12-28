@@ -4,9 +4,17 @@ Younes Boumoussou and Aymane Chaoui Adib · CentraleSupélec · 2026–2027
 
 A partial PyTorch reproduction of Yingzhen Li, John Bradshaw and Yash Sharma, *Are Generative Classifiers More Robust to Adversarial Attacks?* (ICML 2019), followed by controlled studies of sampling, likelihood scaling and adversarial training.
 
+## Findings
+
+At an MNIST perturbation budget of 0.3, averaging ten input gradients per PGD step reduced GBZ accuracy from 34.70% to 11.55% on the same 2,000 images. The comparison holds the prediction budget at ten importance samples per class. These are final-iterate attack results, not robustness guarantees.
+
+[Poster and data sources](poster/README.md) · [Experimental methods](METHODS.md) · [Original paper](https://proceedings.mlr.press/v97/li19a.html) · [DeepBayes](https://github.com/deepgenerativeclassifier/DeepBayes)
+
+The PyTorch reference implementation adapts DeepBayes F and G. The [upstream MIT notice](third_party/DeepBayes-LICENSE.txt) applies to the upstream material.
+
 ## Start here
 
-Extract into a new directory. Keep both original repositories intact. Open the extracted folder containing this README in VS Code. Use the existing Python 3.12 CUDA kernel if available. The archive excludes environments, datasets and weights.
+The executed notebooks and CSVs can be inspected without training. Start from the repository root in Python 3.12. Weights, data and caches are excluded. Running notebooks replaces local result files, so retain a copy of the submitted results for comparison.
 
 For a new Windows environment, use PowerShell in this directory. The explicit interpreter paths avoid activation scripts. Skip environment creation if reusing your existing kernel.
 
@@ -17,7 +25,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-With the previous environment, run the last command using that environment's Python path. The five tests use synthetic CPU inputs. They require no downloads or training. In VS Code select the same interpreter as the notebook kernel. Confirm that the setup cell reports the intended GPU.
+With the previous environment, run the last command using that environment's Python path. The tests use synthetic CPU inputs and the included result tables. They require no downloads or training. In VS Code select the same interpreter as the notebook kernel. Confirm that the setup cell reports the intended GPU.
 
 ### Reuse existing work
 
@@ -38,6 +46,6 @@ The last section of notebook 2 exports a matched PGD-40 audit. A partial CSV ind
 
 Notebook 4 is independent and computationally intensive. The EOT sweep averages up to ten gradients at every step. Training saves completed epochs for the main and pooled models. Students save after the last epoch. Attacks cache completed budgets under .cache/ by model weights, protocol, ordered labels and run name. Rerun an interrupted cell to recover completed budgets. Clear .cache/ after changing attack code, preprocessing or image order. Use a fresh checkpoint directory after changing training code.
 
-Figures are vector PDFs under results/figures/. Tables use percentages for accuracy and rates, percentage points for gaps and fractions for training-history accuracies. Historical CSVs and selected teammate outputs remain isolated under archive/. Neither the notebooks nor the training code read them.
+Figures are vector PDFs under results/figures/. Tables use percentages for accuracy and rates, percentage points for gaps and fractions for training-history accuracies. Historical CSVs and selected historical logs remain isolated under archive/. Neither the notebooks nor the training code read them.
 
 See [Methods and audit](METHODS.md) for precise differences between experiments.

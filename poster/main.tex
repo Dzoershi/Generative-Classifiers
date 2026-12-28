@@ -1,0 +1,123 @@
+\documentclass{article}
+\usepackage{poster}
+\begin{document}
+\mast{CENTRALESUPÉLEC \hfill DEEP LEARNING \quad / \quad 2026--2027}
+{How robust are generative classifiers?}
+{Younes Boumoussou \quad / \quad Aymane Chaoui Adib}
+\vfill
+
+% Paper and classification rule
+\pair{.486}{
+\textbf{\textcolor{sea}{Li et al. [1]}} found that deep Bayes classifiers resisted
+several attacks better than discriminative networks. We reproduced selected MNIST
+experiments in PyTorch and asked how much that advantage depends on sampling.
+\par\vspace{3mm}
+\textbf{\textcolor{sea}{GBY}}\quad
+\nodebox{sea}{y} $\longrightarrow$ \nodebox{sea}{z} $\longrightarrow$ \nodebox{sea}{x}
+\quad Label-dependent latent prior\par\vspace{2mm}
+\textbf{\textcolor{jam}{GBZ}}\quad
+\nodebox{jam}{y} $\longleftarrow$ \nodebox{jam}{z} $\longrightarrow$ \nodebox{jam}{x}
+\quad Shared latent cause
+}{
+\textbf{Classification by importance sampling}\par
+For image $x$ and each label $y$, draw $z_k\sim q_\phi(z\mid x,y)$.
+Choose the largest estimated joint probability density.
+\par\vspace{3mm}
+{\centering $\displaystyle
+\hat y=\arg\max_y s_K(x,y),\quad
+s_K(x,y)=\log\!\left[\frac1K\sum_{k=1}^K
+\frac{p_\theta(x,y,z_k)}{q_\phi(z_k\mid x,y)}\right]$\par}
+}
+\stage{A \quad REPRODUCTION \quad / \quad MNIST \quad / \quad 10,000 TEST IMAGES}
+\pair[t]{.486}{
+\head{01}{Accuracy under attack}
+Clean accuracy was 99.13\% for our CNN, 98.76\% for GBY and 96.95\% for GBZ.
+Both generative models led under untargeted $\ell_\infty$ attacks with cross-entropy (CE).
+\gap
+\plot{full}{white_box}{Fast gradient sign method (FGSM) and 40-step projected gradient descent (PGD), $K=10$ for GBY and GBZ. The ranking agrees with [1], although the GBZ difference is 9.29 percentage points.}
+\par\vspace{4mm}
+{\sz{26}{32}\renewcommand{\arraystretch}{1.2}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+PGD at $\epsilon=0.3$ & GBY & GBZ & Our CNN\\
+\midrule
+Li et al. [1], Table 1 & 8.89\% & 30.78\% & ---\\
+Our run & 10.74\% & 40.07\% & 0.00\%\\
+\bottomrule
+\end{tabular*}\par}
+}{
+\head{02}{Which errors can we detect?}
+We calibrated detectors to reject 5\% of clean training images.
+At $\epsilon=0.3$, PGD-40 left GBY with 8,926 errors and GBZ with 5,993.
+How many did each detector flag?
+\gap
+\plot{det}{detection}{Marginal likelihood flagged \textbf{86.00\% of GBY errors} and 68.20\% of GBZ errors.
+It rejected 5.60\% and 5.85\% of clean test images, respectively.
+The attack targeted classification alone.}
+\gap
+\textbf{\textcolor{sea}{Implementation check.}} We found an indexing mismatch in the released KL detector.
+We filter predictions and scores together and report the fraction of misclassified images flagged across all classes.
+}
+\stage{B \quad OUR EXPERIMENTS \quad / \quad SAMPLING AT PREDICTION AND ATTACK TIME}
+\pair[t]{.486}{
+\head{03}{Does prediction stabilize?}
+We varied $K$ on clean MNIST using five inference seeds per checkpoint.
+GBY gained 0.43 points as $K$ rose from 1 to 100.
+\par\vspace{4mm}
+\bigstat{92.88\% $\rightarrow$ 97.80\%}
+\textbf{GBZ clean accuracy}\quad $K=1$ versus $K=100$ samples.
+\par\vspace{3mm}
+\plot{sampling}{sampling}{Across 10,000 images, GBZ pairwise disagreement fell from 3.56\% at $K=10$ (dotted line) to 1.81\% at $K=100$. Inference took $3.1\times$ as long.}
+}{
+\head{04}{Does the advantage persist?}
+We fixed $K=10$ and averaged $M$ independent gradients per PGD-40 step using expectation over transformation (EOT) [2].
+\par\vspace{4mm}
+\bigstat{34.70\% $\rightarrow$ 11.55\%}
+\textbf{GBZ at $\epsilon=0.3$}\quad $M=1$ versus $M=10$ gradients.
+\par\vspace{3mm}
+\plot{paired}{reference_audit}{Paired CE attacks on the first 2,000 MNIST test images, with matched starts and prediction seeds. GBY fell from 6.95\% to 1.90\%. The CNN scored 0\%.}
+}
+\stage{C \quad OUR EXPERIMENTS \quad / \quad LOSS FUNCTIONS AND ADVERSARIAL TRAINING}
+\pair[t]{.486}{
+\head{05}{When the loss matters}
+A separate max-pooled GBZ with Gaussian scale $\sigma=0.1$ reached
+95.86\% clean accuracy on MNIST. A different training sequence yielded 78.40\%.
+We compare both attacks on the 95.86\% checkpoint.
+\gap
+{\sz{28}{34}\renewcommand{\arraystretch}{1.45}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Clean-start PGD-40 & $\epsilon=0.1$ & $0.2$ & $0.3$\\
+\midrule
+CE & 50.90\% & 50.45\% & 50.45\%\\
+Margin & 0.85\% & 0.00\% & 0.00\%\\
+\bottomrule
+\end{tabular*}\par}
+\gap
+On the first 2,000 images, 57.2\% of CE input gradients were exactly zero,
+compared with 0\% for the margin loss $\max_{j\ne y}s_j-s_y$.
+\gap
+\textbf{\textcolor{sea}{Is confidence saturation enough?}}
+At the same $\sigma$, the reference GBZ assigned probability 1 to its top class on 52.05\% of these images. None had a zero CE gradient.
+}{
+\head{06}{Adversarial training}
+Fashion-MNIST fine-tuning used ten epochs (GBZ label weight 1,000).
+GBZ-AT(i) trains on perturbed images. GBZ-AT(ii) adds adversarial
+classification loss to the clean generative objective.
+\gap
+\plot{fashion}{adversarial_training}{Margin PGD-20 on 2,000 images with EOT-10 for stochastic models.
+GBZ-AT(ii) gained 26.55 points over GBZ-AT(i). The adversarially trained CNN and discriminative bottleneck classifier (DBX) remained ahead.}
+}
+\vfill
+\band{\sz{31}{37}\textbf{\textcolor{gold}{Takeaway}}\quad
+More samples stabilized GBZ predictions. At $\epsilon=0.3$, averaging gradients reduced GBZ accuracy under PGD by 23.15 percentage points.
+In the pooled model, changing the attack loss eliminated the apparent plateau.}
+\vfill
+{\sz{23}{28}
+\textbf{Scope}\quad One training run per configuration, one start per image and final-iterate accuracy. Model sizes differ. Results apply to the tested attacks.\par
+\vspace{2mm}
+\href{https://proceedings.mlr.press/v97/li19a.html}{[1] Li, Bradshaw \& Sharma.
+\textit{Are Generative Classifiers More Robust to Adversarial Attacks?} ICML 2019.}\par
+\href{https://proceedings.mlr.press/v80/athalye18b.html}{[2] Athalye, Engstrom, Ilyas \& Kwok.
+\textit{Synthesizing Robust Adversarial Examples.} ICML 2018.}\par}
+\end{document}

@@ -1,3 +1,4 @@
+"""Reference MNIST classifiers adapted from DeepBayes models F and G."""
 import math
 import torch
 from torch import nn

@@ -58,3 +58,19 @@ class ProtocolTests(unittest.TestCase):
         all_rows, correct = minimum(result, y, clean)
         self.assertAlmostEqual(all_rows["mean"], .35)
         self.assertAlmostEqual(correct["mean"], .1)
+
+    def test_eot_averages_before_sign(self):
+        class Draws(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.slopes = iter([4., -1., -1.])
+
+            def forward(self, x):
+                score = x.flatten(1).sum(1) * next(self.slopes)
+                return torch.stack((torch.zeros_like(score), score), dim=1)
+
+        # The mean slope is positive, while a majority of individual signs is negative.
+        x = torch.full((1, 1, 2, 2), .5)
+        spec = Attack(steps=1, alpha=.1, random_start=False, loss="margin", eot=3)
+        result = perturb(Draws(), x, torch.tensor([0]), .1, spec)
+        torch.testing.assert_close(result, x + .1)
