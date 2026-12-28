@@ -1,0 +1,410 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{libertine}
+\usepackage[libertine]{newtxmath}
+\usepackage[a4paper,margin=2.1cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage{titlesec}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\titlespacing*{\section}{0pt}{9pt plus 2pt minus 2pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 2pt minus 1pt}{3pt}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\bottomfraction}{0.8}
+\renewcommand{\textfraction}{0.07}
+
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\sign}{sign}
+\newcommand{\Lce}{\mathcal{L}_{\mathrm{CE}}}
+\newcommand{\Lm}{\mathcal{L}_{\mathrm{m}}}
+
+\hypersetup{
+  pdftitle={Robustness of generative classifiers to adversarial attacks},
+  pdfauthor={Younes Boumoussou and Aymane Chaoui Adib}}
+
+\begin{document}
+
+\begin{center}
+  {\LARGE\bfseries Robustness of generative classifiers to adversarial attacks:\\[2pt]
+   a partial reproduction and stress test\par}
+  \vspace{7pt}
+  {\large Younes Boumoussou \quad Aymane Chaoui Adib\par}
+  \vspace{2pt}
+  {Deep Learning project, CentraleSup\'elec (MVA), 2026--2027\par}
+\end{center}
+\vspace{2pt}
+
+\begin{abstract}
+\noindent
+Li et al.~\cite{li2019} report that classifiers built on deep latent variable models resist
+adversarial perturbations better than discriminative networks. We reimplemented part of their
+MNIST study in PyTorch and then varied how the attack is run. On the full test set, PGD at
+$\epsilon=0.3$ leaves 10.74\% accuracy for the GBY model and 40.07\% for GBZ, against 0\% for our
+CNN. The ranking matches the paper. Averaging ten gradients per attack step, on 2{,}000 images,
+lowers GBZ from 34.70\% to 11.55\%. In one of two training runs of a
+second GBZ with a sharper likelihood, accuracy under cross-entropy stops falling near 50\%,
+and a margin loss takes it to zero. On Fashion-MNIST,
+adversarially fine-tuned discriminative models end up well ahead of the fine-tuned generative one.
+\end{abstract}
+
+\section{Introduction}
+A discriminative classifier models $p(y\mid x)$. A generative classifier models how the image $x$
+and the label $y$ arise together and classifies with Bayes' rule, so it also has an opinion on
+whether an input looks like data at all. That is the intuition behind the claim that generative
+classifiers are harder to attack and better at flagging attacks~\cite{li2019}.
+
+Claims of this kind are fragile when they rest on one attack configuration, because a model can
+look robust simply when the attacker's gradients are poor. Our latent
+variable classifiers are stochastic and can output probabilities that round to one, which are two
+ways for a gradient to mislead. We ask four questions.
+\begin{enumerate}\setlength{\itemsep}{0pt}
+  \item Do the MNIST robustness and detection results reproduce?
+  \item Do they hold when the attacker averages gradients over the latent samples?
+  \item How much do they depend on the attack loss and on the scale of the image likelihood?
+  \item What changes once the models are trained adversarially, on Fashion-MNIST?
+\end{enumerate}
+
+\section{Models and inference}
+Both reference models use a latent variable $z\in\mathbb{R}^{64}$ and differ in where the label sits:
+\begin{align}
+  \text{GBY:}\quad p(x,y,z) &= p(y)\,p(z\mid y)\,p_\theta(x\mid z), \\
+  \text{GBZ:}\quad p(x,y,z) &= p(z)\,p_\theta(y\mid z)\,p_\theta(x\mid z).
+\end{align}
+GBY has a uniform label prior and a learned class-dependent Gaussian prior on $z$. GBZ has a
+standard normal prior and a learned label head. Each is trained like a conditional
+VAE, by maximising a one-sample estimate of the lower bound
+$\mathbb{E}_{q_\phi(z\mid x,y)}\big[\log p(x,y,z)-\log q_\phi(z\mid x,y)\big]$.
+To classify, we draw $z_k\sim q_\phi(z\mid x,y)$ for every candidate label and estimate the joint
+likelihood by importance sampling,
+\begin{equation}
+  s_K(x,y)=\log\Bigg[\frac1K\sum_{k=1}^{K}\frac{p(x,y,z_k)}{q_\phi(z_k\mid x,y)}\Bigg],
+  \qquad \hat y=\argmax_y s_K(x,y),
+\end{equation}
+with $K=10$ unless stated. The predicted class probabilities are $\mathrm{softmax}(s_K)$. Every
+forward pass draws new $z_k$, so scores, predictions and gradients are all random.
+
+The MNIST baseline is a small CNN with two convolution layers. Our extension also uses DBX, a
+discriminative latent variable model that factorises as $p(z\mid x)\,p(y\mid z)$. We add a KL
+penalty of weight 0.001 to its bottleneck, which is our choice and is not stated in the paper.
+
+\section{Attacks, detection and protocol}
+\subsection{Attacks}
+All attacks are untargeted and bounded by $\|x'-x\|_\infty\le\epsilon$, with pixels kept in
+$[0,1]$. They maximise either the cross-entropy or a margin,
+\begin{equation}
+  \Lce=-\log\,\mathrm{softmax}\big(s_K(x,\cdot)\big)_y, \qquad \Lm=\max_{j\ne y}s_j-s_y .
+\end{equation}
+FGSM takes one signed gradient step of size $\epsilon$. PGD
+takes 40 steps of size 0.01 and projects after each one; on the reference models it starts at a random point. Because $s_K$ is
+random, we can also use expectation over transformation (EOT)~\cite{athalye2018eot}: at step $t$
+the attacker averages $M$ independent gradients before taking the sign,
+\begin{equation}
+  x^{(t+1)}=\Pi_{\epsilon}\Big(x^{(t)}+\alpha\,\sign\frac1M\sum_{m=1}^{M}
+  \nabla_x\mathcal{L}\big(x^{(t)},y;z^{(m)}\big)\Big).
+\end{equation}
+Reported accuracy is that of the final iterate, scored with fresh samples, from a single restart.
+
+\subsection{Detection}
+We implement the three detectors of Li et al. The \emph{marginal} detector rejects $x$ when
+$\log p(x)=\log\sum_y e^{s_K(x,y)}$ is too low. The \emph{logit} detector does the same with the
+score of the predicted class. The \emph{KL} detector rejects when the predicted distribution is
+far from the average one that training images of that class receive. Marginal and logit need a
+joint density, so only KL applies to discriminative models. Thresholds are quantiles of training
+scores set for 5\% rejection, and detection rates are measured on misclassified adversarial inputs.
+The attacker never sees the detector.
+
+\subsection{Two training setups}
+The reference models follow the DeepBayes code released with the paper~\cite{li2019}. For the extensions we
+use a second, pooled architecture trained on a shorter schedule (Table~\ref{tab:protocol}). Its CNN has its own convolutional
+trunk with max pooling.
+Numbers from the two setups are not comparable with each other.
+
+\begin{table}[h]
+\centering\small
+\caption{The two training setups.}
+\label{tab:protocol}
+\begin{tabular}{lll}
+\toprule
+Setting & Reference (MNIST) & Pooled (extensions) \\
+\midrule
+Encoder & strided $5\times5$ convolutions & convolutions with max pooling \\
+Decoder output & sigmoid & linear, centre crop \\
+Adam & 100 epochs, batch 50, $10^{-4}$ & 20 epochs, batch 128, $10^{-3}$ \\
+Image likelihood & unit squared error ($\sigma=1/\sqrt2$) & Gaussian, $\sigma=0.1$ \\
+KL weight & 1 & linear warm-up over 5 epochs \\
+Label weight (GBZ) & 1 & 1 (MNIST), 1{,}000 (Fashion-MNIST) \\
+MNIST PGD start & random & clean image \\
+Images attacked & all 10{,}000 test images & first 2{,}000 test images \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The CNN and the distilled students train for 15 epochs. No checkpoint is chosen by test accuracy.
+Each configuration is trained once, so we have no estimate of the variance between training runs.
+
+\section{Reproduction on MNIST}
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.6\linewidth]{figures/mnist_examples.pdf}
+  \caption{Test inputs, GBY reconstructions (mean) and class-conditional samples (draw), and FGSM
+  perturbations of the inputs computed against the CNN.}
+  \label{fig:examples}
+\end{figure}
+
+\subsection{Accuracy under attack}
+Table~\ref{tab:repro} compares our run with Table~1 of Li et al. The minimum perturbation is the
+smallest $\epsilon\in\{0.1,\dots,0.5\}$ that fools the model, set to 0.6 when none does.
+
+\begin{table}[h]
+\centering\small
+\caption{Reference models on the full MNIST test set, PGD with cross-entropy and $M=1$.}
+\label{tab:repro}
+\begin{tabular}{lrrcccc}
+\toprule
+ & & & \multicolumn{2}{c}{Accuracy at $\epsilon=0.3$} & \multicolumn{2}{c}{Mean min.\ perturbation} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Model & Parameters & Clean & Ours & Li et al. & Ours & Li et al. \\
+\midrule
+CNN & 0.22\,M & 99.13\% & 0.00\% & -- & 0.152 & -- \\
+GBY & 1.86\,M & 98.76\% & 10.74\% & 8.89\% & 0.249 & 0.23 \\
+GBZ & 2.08\,M & 96.95\% & 40.07\% & 30.78\% & 0.322 & 0.30 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both generative models beat the CNN at every nonzero budget, under FGSM and PGD
+(Figure~\ref{fig:whitebox}), and GBZ overtakes GBY at large budgets. We reproduce the ordering but
+not the exact values. GBZ is 9.29 points above the published figure and its clean accuracy is
+below the 98\% that the paper states for its MNIST classifiers. We have no explanation for the
+gap. A higher robust accuracy with a lower clean accuracy suggests that we trained a different
+model, and we do not read it as a better one.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/white_box.pdf}
+  \caption{White-box accuracy of the reference models on 10{,}000 test images (FGSM and PGD-40,
+  cross-entropy).}
+  \label{fig:whitebox}
+\end{figure}
+
+As a check on gradient masking, we distilled each generative classifier into a CNN and attacked
+the teacher with examples crafted on that student. The students agree with their teachers on
+98.73\% (GBY) and 96.81\% (GBZ) of clean test images. At $\epsilon=0.3$ the transferred examples
+leave 68.99\% and 61.37\% accuracy, well above the white-box 10.74\% and 40.07\%, and the white-box
+attack is the stronger one at every budget. That is the expected order, though it cannot rule out
+masking by itself.
+
+\subsection{Detection}
+On PGD errors the marginal and logit detectors improve steadily with the budget and reach nearly
+100\% at $\epsilon=0.5$ (Figure~\ref{fig:detect}). At $\epsilon=0.3$ the marginal detector flags
+86.00\% of GBY errors and 68.20\% of GBZ errors while rejecting 5.60\% and 5.85\% of clean test
+images. The KL detector is much weaker, at 15\% to 16\% for all three models at this budget.
+Small perturbations are the hard case: at $\epsilon=0.1$ the marginal detector catches under half
+of the errors.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/detectors_PGD.pdf}
+  \caption{Fraction of misclassified PGD inputs that each detector rejects.}
+  \label{fig:detect}
+\end{figure}
+
+One implementation detail changes the KL numbers a great deal. In the released
+script \url{detect_attacks_logp.py}, the KL branch computes indices on the subset of
+successful attacks and applies them to the unfiltered score array. The other two detectors index
+correctly. On stored scores from an earlier run of ours, that indexing gives macro-averaged KL
+detection between 88\% and 93\% for GBY and GBZ, against 17\% to 38\% when the subset is taken
+once. All our results use the second version. Reading the code cannot tell us whether the
+published tables were produced with this script.
+
+\section{How strong is the attack?}
+\subsection{Prediction samples}
+The number of importance samples $K$ matters for clean accuracy, mostly for GBZ
+(Table~\ref{tab:sampling}). At $K=1$, two inference seeds disagree on 10.50\% of GBZ labels. $K=10$
+is a reasonable compromise: going to $K=100$ adds 0.83 points and roughly triples the inference
+time.
+
+\begin{table}[h]
+\centering\small
+\caption{Clean accuracy on 10{,}000 images, mean of five inference seeds on one checkpoint.
+Disagreement is the share of labels that differ between two seeds.}
+\label{tab:sampling}
+\begin{tabular}{lrrrrrrr}
+\toprule
+$K$ & 1 & 2 & 5 & 10 & 20 & 50 & 100 \\
+\midrule
+GBY accuracy (\%) & 98.36 & 98.52 & 98.70 & 98.73 & 98.75 & 98.77 & 98.79 \\
+GBZ accuracy (\%) & 92.88 & 94.95 & 96.39 & 96.97 & 97.28 & 97.60 & 97.80 \\
+GBZ disagreement (\%) & 10.50 & 7.08 & 4.67 & 3.56 & 2.86 & 2.24 & 1.81 \\
+GBZ time (ms/image) & 0.91 & 0.98 & 1.03 & 1.16 & 1.67 & 2.42 & 3.58 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Gradient samples}
+This is where the reproduced advantage shrinks. We keep prediction at $K=10$ and change only $M$,
+on the same checkpoints and the same 2{,}000 images, with matched starting points and prediction
+seeds (Table~\ref{tab:eot}).
+
+\begin{table}[h]
+\centering\small
+\caption{Accuracy (\%) under PGD-40 with cross-entropy, with one or ten gradients per step.}
+\label{tab:eot}
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{2}{c}{$\epsilon=0.1$} & \multicolumn{2}{c}{$\epsilon=0.2$} & \multicolumn{2}{c}{$\epsilon=0.3$} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Model & $M=1$ & $M=10$ & $M=1$ & $M=10$ & $M=1$ & $M=10$ \\
+\midrule
+GBY & 85.75 & 83.05 & 38.50 & 25.95 & 6.95 & 1.90 \\
+GBZ & 82.45 & 73.45 & 55.25 & 31.25 & 34.70 & 11.55 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+GBZ loses 23.15 points at $\epsilon=0.3$, and switching to the margin loss gives the same 11.55\%
+at $M=10$. Much of its apparent robustness was noise in a single-sample gradient. GBZ still sits
+above the CNN, which is at 0\% from $\epsilon=0.2$, so part of the advantage survives this attack.
+A figure quoted for a stochastic classifier needs both $K$ and $M$ next to it to mean much.
+
+\subsection{Likelihood scale and attack loss}
+The image term of the likelihood is a squared error with weight $1/(2\sigma^2)$. We retrained the
+reference GBZ for several values of $\sigma$ (Table~\ref{tab:sigma}). A small $\sigma$ inflates the
+gaps between class scores, and the softmax saturates: for $\sigma=0.1$ more than half of the test
+images get a confidence that equals 1 in floating point.
+
+\begin{table}[h]
+\centering\small
+\caption{Reference GBZ trained with different $\sigma$. Clean accuracy and saturation use the full
+test set, attacks use PGD-40 ($M=1$) on 2{,}000 images. All values are percentages.}
+\label{tab:sigma}
+\begin{tabular}{lcccccc}
+\toprule
+ & & & \multicolumn{2}{c}{$\epsilon=0.1$} & \multicolumn{2}{c}{$\epsilon=0.3$} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+$\sigma$ & Clean & Confidence $=1$ & $\Lce$ & $\Lm$ & $\Lce$ & $\Lm$ \\
+\midrule
+0.1 & 93.77 & 57.32 & 28.65 & 16.10 & 8.10 & 8.20 \\
+0.2 & 97.19 & 45.28 & 59.50 & 50.85 & 18.80 & 14.90 \\
+0.5 & 97.27 & 1.88 & 80.95 & 81.55 & 26.45 & 28.80 \\
+$1/\sqrt2$ & 97.10 & 0.25 & 81.80 & 82.65 & 36.60 & 40.20 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At $\sigma=0.1$ and $\epsilon=0.1$, cross-entropy overestimates accuracy by 12.55 points compared
+with the margin loss. At the two larger scales the sign flips and cross-entropy is slightly the
+stronger of the two, so neither loss is enough alone.
+
+The pooled GBZ shows a sharper version of the problem. The gradient of the cross-entropy is
+$\nabla_x\Lce=\sum_c\big(p_c-\mathbf{1}[c=y]\big)\nabla_x s_c$ with $p=\mathrm{softmax}(s_K)$, and
+it is exactly zero when $p_y$ rounds to 1. In one training run of this model (95.86\% clean),
+93.60\% of inputs have confidence 1 and 57.20\% have a zero cross-entropy gradient. Its accuracy
+under PGD then stalls near half, whatever the budget (Table~\ref{tab:plateau}). The margin loss,
+which never passes through the softmax, takes it to zero.
+
+\begin{table}[h]
+\centering\small
+\caption{Two training runs of the pooled GBZ on MNIST. Accuracy (\%) under PGD-40 from a clean
+start, 2{,}000 images.}
+\label{tab:plateau}
+\begin{tabular}{lccccc}
+\toprule
+ & & \multicolumn{2}{c}{$\epsilon=0.1$} & \multicolumn{2}{c}{$\epsilon=0.3$} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Run & Clean & $\Lce$ & $\Lm$ & $\Lce$ & $\Lm$ \\
+\midrule
+Replay of the original random stream & 95.86 & 50.90 & 0.85 & 50.45 & 0.00 \\
+Epoch-seeded run & 78.40 & 1.55 & 0.05 & 0.90 & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The other run is a warning about this setup. The two are meant to differ only in how random
+numbers are consumed, yet clean accuracy moves by more than 17 points and the weaker run shows
+no plateau. We cannot isolate the cause. We
+report both and treat the plateau as a property of one set of weights. It is still a useful
+counterexample: a flat accuracy curve at large $\epsilon$ looked like strong robustness and was
+a failure of the attack. Saturation alone does not predict it, since the reference model at
+$\sigma=0.1$ had 52.05\% saturated inputs among the first 2{,}000 and no zero gradient at all.
+
+\section{Adversarial training on Fashion-MNIST}
+We trained GBZ, DBX and a CNN for 20 epochs in the pooled setup, then fine-tuned copies for 10
+more epochs against a 5-step margin PGD at $\epsilon=0.1$. CNN-AT and DBX-AT train on the perturbed images only. For GBZ we tried two objectives: AT(i) applies the generative loss to the
+perturbed image, and AT(ii) keeps the generative loss on the clean image and adds a
+classification loss on the perturbed one. The evaluation attack is margin PGD-20 with step
+$2.5\epsilon/20$, using $M=10$ for the stochastic models.
+
+\begin{table}[h]
+\centering\small
+\caption{Fashion-MNIST (\%). Clean accuracy uses 10{,}000 images and attacks use 2{,}000. The last
+two columns give the share of errors detected at $\epsilon=0.1$ and the share of clean images
+rejected, with the marginal detector for GBZ and KL otherwise.}
+\label{tab:fashion}
+\begin{tabular}{lcccccc}
+\toprule
+Model & Clean & $\epsilon=0.1$ & $\epsilon=0.2$ & $\epsilon=0.3$ & Detected & Clean rejected \\
+\midrule
+CNN & 92.08 & 0.00 & 0.00 & 0.00 & 67.1 & 5.2 \\
+DBX & 91.82 & 0.70 & 0.20 & 0.00 & 80.6 & 7.8 \\
+GBZ & 79.42 & 0.55 & 0.00 & 0.00 & 10.5 & 5.3 \\
+\midrule
+CNN-AT & 83.06 & 70.90 & 23.20 & 1.05 & 3.6 & 1.8 \\
+DBX-AT & 83.74 & 72.85 & 13.65 & 0.60 & 4.1 & 1.7 \\
+GBZ-AT(i) & 77.79 & 16.65 & 0.50 & 0.05 & 7.6 & 5.7 \\
+GBZ-AT(ii) & 82.67 & 43.20 & 11.20 & 1.80 & 88.8 & 5.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Without adversarial training, none of the three models survives $\epsilon=0.1$
+(Table~\ref{tab:fashion}). With it, the discriminative models keep about 70\%
+and GBZ-AT(ii) keeps 43.20\%. The second objective is clearly the better one, in both clean and attacked
+accuracy. GBZ-AT(ii) has one thing the other fine-tuned models lack: its marginal
+detector still flags 88.8\% of the errors at $\epsilon=0.1$, against about 4\% for the KL detector
+on CNN-AT and DBX-AT. We would not call that a defence, because an attacker who also tries to keep
+$\log p(x)$ high was never tested.
+
+Two controls support the attack numbers. The pooled GBZ here has the same gradient problem as on
+MNIST (35\% zero cross-entropy gradients on 100 images, and at $\epsilon=0.1$ an accuracy of 30.35\%
+under cross-entropy against 0.95\% under margin with $M=1$). Raising $K$ from 2 to 10 or $M$ from 1 to 10 changes its accuracy by
+about three points at most, and all clean models reach 0\% when the budget is raised to
+$\epsilon=1$, so the attack does find adversarial inputs when they are allowed to be anything.
+
+\section{Discussion and limitations}
+The reproduction supports the ordering in Li et al.: under the attack as usually configured, GBY
+and GBZ hold up far better than our CNN on MNIST, and their densities catch many large
+perturbations. The size of that advantage depends heavily on the attacker. Ten gradients per step
+removed most of GBZ's lead at $\epsilon=0.3$, and in one run with a saturating likelihood the choice
+of loss decided between 50\% and 0\%. After adversarial training on Fashion-MNIST, the generative
+model was less accurate under attack than the discriminative ones at $\epsilon=0.1$.
+
+Several things limit how far these statements go. We trained each configuration once and attacked
+with one restart, so the robust accuracies are upper bounds on what a stronger attacker would
+leave. The CNN is much smaller than the generative models, which confounds the MNIST comparison.
+The pooled setup differs from the reference in many ways at once, and its two MNIST runs show how
+sensitive it is. We tested only $\ell_\infty$ attacks, and no attack aimed at the detectors. The
+natural next steps are several training seeds, restarts, and an adaptive attack that optimises
+against classification and detection together.
+
+{\small
+\begin{thebibliography}{10}\setlength{\itemsep}{0pt}
+\bibitem{li2019} Y.~Li, J.~Bradshaw and Y.~Sharma. Are generative classifiers more robust to
+  adversarial attacks? \emph{ICML}, 2019.
+\bibitem{athalye2018eot} A.~Athalye, L.~Engstrom, A.~Ilyas and K.~Kwok. Synthesizing robust
+  adversarial examples. \emph{ICML}, 2018.
+\end{thebibliography}
+}
+
+\end{document}
