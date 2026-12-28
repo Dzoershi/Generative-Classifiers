@@ -50,4 +50,4 @@ We use one training trajectory per configuration and a single start per attack. 
 
 The detector evaluation uses classifier-only attacks. It cannot establish robustness against an adversary optimizing for both misclassification and detector evasion. Diagnostics use summed losses. PGD divides by batch size before differentiation, which can affect tiny floating-point gradients.
 
-See [poster sources](poster/README.md) for the numerical comparisons. Run the tests from the repository root to verify synthetic behavior and table consistency.
+See the [report sources](report/README.md) and [poster sources](poster/README.md) for the numerical comparisons. Run the tests from the repository root to verify synthetic behavior and table consistency.

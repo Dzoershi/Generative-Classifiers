@@ -8,9 +8,18 @@ A partial PyTorch reproduction of Yingzhen Li, John Bradshaw and Yash Sharma, *A
 
 At an MNIST perturbation budget of 0.3, averaging ten input gradients per PGD step reduced GBZ accuracy from 34.70% to 11.55% on the same 2,000 images. The comparison holds the prediction budget at ten importance samples per class. These are final-iterate attack results, not robustness guarantees.
 
-[Poster and data sources](poster/README.md) · [Experimental methods](METHODS.md) · [Original paper](https://proceedings.mlr.press/v97/li19a.html) · [DeepBayes](https://github.com/deepgenerativeclassifier/DeepBayes)
+[Experimental methods](METHODS.md) · [Original paper](https://proceedings.mlr.press/v97/li19a.html) · [DeepBayes](https://github.com/deepgenerativeclassifier/DeepBayes)
 
 The PyTorch reference implementation adapts DeepBayes F and G. The [upstream MIT notice](third_party/DeepBayes-LICENSE.txt) applies to the upstream material.
+
+## Report and poster
+
+| Document | PDF | Build steps and data sources |
+|---|---|---|
+| Report, A4, 5 pages | [main.pdf](report/main.pdf) | [report/README.md](report/README.md) |
+| Poster, A0 portrait | [DL_Poster_ADIB_BOUMOUSSOU.pdf](poster/DL_Poster_ADIB_BOUMOUSSOU.pdf) | [poster/README.md](poster/README.md) |
+
+Both hold static copies of the figures and numbers, so update them by hand after a new experiment.
 
 ## Start here
 

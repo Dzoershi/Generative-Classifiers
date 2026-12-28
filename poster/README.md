@@ -2,6 +2,8 @@
 
 [Poster PDF](DL_Poster_ADIB_BOUMOUSSOU.pdf) · A0 portrait · Younes Boumoussou and Aymane Chaoui Adib · CentraleSupélec, MVA, 2026–2027
 
+The [report](../report/README.md) covers the same project in more detail.
+
 ## Build
 
 Run pdfLaTeX twice from this directory (the header uses a TikZ overlay):
